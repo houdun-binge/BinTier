@@ -1,11 +1,11 @@
 {
-  "pub_date": "2026-12-15T07:45:52.9231707Z",
-  "notes": "BinTier v2.1.0",
+  "version": "2.3.0",
+  "notes": "# BinTier v2.3.0\r\n\r\n本次更新带来内置远程桌面，并将可用范围严格限制在当前 EasyTier 虚拟局域网内。\r\n\r\n## 新增与改进\r\n\r\n### 内置远程桌面\r\n\r\n- 连接 EasyTier 网络（运行中的 TUN 实例提供虚拟网段）后，可从快捷栏、命令面板或在线设备详情打开「远程桌面」。\r\n- 支持地址 + 访问口令或完整分享链接，在独立的内置 WebView2 窗口中连接。\r\n- 帧率上限可选自动（最高 120 fps）/ 60 / 90 / 120；提供省流模式（30 fps、约 3 Mbps）。\r\n- 可在同一面板「开启本机共享」；连接 EasyTier 时共享链接自动改用本机虚拟地址，首次开启通过 UAC 放行防火墙。\r\n- 本机被控制时，桌面右下角显示置顶提示卡片，显示控制人（能反查到主机名时）、对方内网地址与连接延迟。\r\n- 访问口令不保存、不写入配置或日志；退出 BinTier 时自动停止本次开启的共享。\r\n\r\n### 安全与范围限制\r\n\r\n- 远程桌面只允许连接当前 EasyTier 虚拟局域网内的目标：同一虚拟网段内的 IPv4，或当前拓扑节点的 IP / 主机名；公网、Wi-Fi、其它网段、陌生域名与 IPv6 会被界面和后端双重拒绝。\r\n- 远程桌面主机随包分发 TailRemote 2.5.1 官方未修改二进制（AGPL-3.0，独立进程聚合分发）；许可与源码获取方式见 `THIRD-PARTY-NOTICES.md`。\r\n\r\n### 文档与测试\r\n\r\n- README、Wiki 与交接文档同步补充远程桌面说明与限制。\r\n- 前端测试增至 44 项（新增 `remoteDesktop`）；桌面壳测试增至 26 项。\r\n\r\n## 下载\r\n\r\n- `BinTier_2.3.0_x64-setup.exe`（推荐）\r\n- `BinTier_2.3.0_x64_en-US.msi`",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUWUl5R1dIV2xrQnBnVWF4QkRxWTlpT096SW0zWHZqMjJpTUVWRUkvSXhUSHh3ajcvS0oveDdRK1docEo3RkhGSmdTQnFWSmN4aHhUOVlpZE9OVmtsNXdpejJSN2prelFvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzIwNzUyCWZpbGU6QmluVGllcl8yLjEuMF94NjQtc2V0dXAuZXhlCXZlcnNpb246Mi4xLjAKWWpGR3NJSUZLdHZUcWtsdFFmRVBFSnFlTFF6MGN5Tk5Udm80MlFOQXJ3ekRtZTBCSGF6ZnBIVHJkazNPVTFuUndCenFsRE5DbWxuSHpDK0dWWDBCQ3c9PQo=",
-      "url": "https://github.com/houdun-binge/bintier/releases/download/v2.1.0/BinTier_2.1.0_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUWUl5R1dIV2xrQmxXSkd4MlpqYWYxYXkxbUxXUGNKeitrQ3VLRXRvVDQ2ZkZESGlxeDJ1MGJteWE4dFowQkVTK3hNV0RCYTUvenYvanRpNVBTUTJ0Z0MyM1dmTVRRWVFFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MzYxMjMzCWZpbGU6QmluVGllcl8yLjMuMF94NjQtc2V0dXAuZXhlCXZlcnNpb246Mi4zLjAKWGdWVDN0aHVPNU56TkZzdFRMd2d5cjNLbTdTcnlNWm83emVZV3gyaG45ZTAyOW1ReGplQlAvVXdEaWJkTWlXcmJ5Z1VIVjExVTlqdzJUV1lKekxDQlE9PQo=",
+      "url": "https://github.com/houdun-binge/bintier/releases/download/v2.3.0/BinTier_2.3.0_x64-setup.exe"
     }
   },
-  "version": "2.1.0"
+  "pub_date": "2026-12-27T08:47:14.2320764Z"
 }
