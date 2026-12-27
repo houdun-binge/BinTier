@@ -1069,6 +1069,143 @@
   line-height: 18px;
 }
 
+/* -- 远程桌面 ------------------------------------------------------------- */
+
+.ui-v3 .f3-remote-block__title {
+  margin: 0;
+  color: var(--f3-ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ui-v3 .f3-remote-block__hint {
+  margin-top: 4px;
+  color: var(--f3-text-3);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.ui-v3 .f3-remote-divider {
+  height: 1px;
+  margin: 20px 0 16px;
+  background: var(--f3-line);
+}
+
+.ui-v3 .f3-remote-form {
+  margin-top: 12px;
+}
+
+.ui-v3 .f3-remote-share {
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid var(--f3-line);
+  border-radius: 12px;
+  background: var(--f3-surface-2);
+}
+
+.ui-v3 .f3-remote-share__row {
+  display: grid;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+}
+
+.ui-v3 .f3-remote-share__row:first-child {
+  margin-top: 0;
+}
+
+.ui-v3 .f3-remote-share__row > span {
+  color: var(--f3-text-3);
+  font-size: 11px;
+}
+
+.ui-v3 .f3-remote-share__row > code {
+  color: var(--f3-text-2);
+  font-family: var(--f3-font-mono);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.ui-v3 .f3-remote-share__row .f3-secondary {
+  height: 30px;
+  padding: 0 10px;
+  font-size: 11px;
+}
+
+.ui-v3 .f3-remote-share__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.ui-v3 .f3-remote-share-start {
+  margin-top: 12px;
+}
+
+.ui-v3 .f3-remote-field {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.ui-v3 .f3-remote-field:first-child {
+  margin-top: 0;
+}
+
+.ui-v3 .f3-remote-field > span {
+  color: var(--f3-text-2);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.ui-v3 .f3-remote-field .f3-remote-input {
+  width: 100%;
+  height: 40px;
+  background: var(--f3-surface-2);
+  color: var(--f3-text-2);
+}
+
+.ui-v3 .f3-remote-quality {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--f3-line);
+  border-radius: 12px;
+  background: var(--f3-surface-2);
+}
+
+.ui-v3 .f3-remote-quality__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--f3-text-2);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.ui-v3 .f3-remote-quality__row .f3-remote-select {
+  width: auto;
+  min-width: 168px;
+  height: 32px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+.ui-v3 .f3-remote-quality__row .f3-remote-select:disabled {
+  opacity: 0.6;
+}
+
+.ui-v3 .f3-remote-quality__hint {
+  margin-top: 8px;
+  color: var(--f3-text-3);
+  font-size: 11px;
+  line-height: 16px;
+}
+
 /* -- 启动失败 ------------------------------------------------------------- */
 
 .ui-v3 .f3-modal.f3-start-failure {

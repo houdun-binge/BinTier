@@ -7,6 +7,7 @@ import {
   BellGlyph,
   ChevronGlyph,
   CommandGlyph,
+  DeviceGlyph,
   FieldMark,
   ListGlyph,
   MoonGlyph,
@@ -27,6 +28,8 @@ export interface FieldChromeProps {
   deviceCount: number;
   hiddenCount: number;
   listOpen: boolean;
+  /** 是否已连接 EasyTier 网络（远程桌面仅在连接后可用）。 */
+  remoteDesktopReady: boolean;
   listButtonRef?: Ref<HTMLButtonElement>;
   themeResolved: 'light' | 'dark';
   onSelectNetwork: (key: string) => void;
@@ -37,6 +40,7 @@ export interface FieldChromeProps {
   onCreateNetwork: () => void;
   onJoinNetwork: () => void;
   onShare: () => void;
+  onOpenRemoteDesktop: () => void;
   onToggleTheme: () => void;
 }
 
@@ -62,6 +66,7 @@ export function FieldChrome({
   deviceCount,
   hiddenCount,
   listOpen,
+  remoteDesktopReady,
   listButtonRef,
   themeResolved,
   onSelectNetwork,
@@ -72,6 +77,7 @@ export function FieldChrome({
   onCreateNetwork,
   onJoinNetwork,
   onShare,
+  onOpenRemoteDesktop,
   onToggleTheme,
 }: FieldChromeProps) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -311,6 +317,15 @@ export function FieldChrome({
         <button type="button" className="f3-dock-btn" onClick={onShare}>
           <ShareGlyph />
           <span>分享</span>
+        </button>
+        <button
+          type="button"
+          className={`f3-dock-btn${remoteDesktopReady ? '' : ' is-muted'}`}
+          title={remoteDesktopReady ? '远程桌面' : '请先连接 EasyTier 网络'}
+          onClick={onOpenRemoteDesktop}
+        >
+          <DeviceGlyph type="desktop" size={19} />
+          <span>远程</span>
         </button>
         <button
           ref={listButtonRef}

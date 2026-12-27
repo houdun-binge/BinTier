@@ -796,3 +796,13 @@ export function isEasySymmetricNat(nat: NatType | undefined): boolean {
   if (!nat || typeof nat === 'object') return false;
   return nat === 'symmetric_easy_inc' || nat === 'symmetric_easy_dec';
 }
+
+/** 本机远程桌面共享状态（桌面壳内置主机管理，浏览器 demo 为模拟值）。 */
+export interface RemoteHostView {
+  running: boolean;
+  managed: boolean;
+  address: string | null;
+  code: string | null;
+  link: string | null;
+  warning: string | null;
+}

@@ -40,7 +40,15 @@
       "kernel/cli.exe": "kernel/cli.exe",
       "kernel/wintun.dll": "kernel/wintun.dll",
       "kernel/Packet.dll": "kernel/Packet.dll",
-      "kernel/WinDivert64.sys": "kernel/WinDivert64.sys"
+      "kernel/WinDivert64.sys": "kernel/WinDivert64.sys",
+      "tailremote/TailRemote.exe": "tailremote/TailRemote.exe",
+      "tailremote/LICENSE": "tailremote/LICENSE",
+      "tailremote/THIRD_PARTY_LICENSES.md": "tailremote/THIRD_PARTY_LICENSES.md",
+      "tailremote/Web/index.html": "tailremote/Web/index.html",
+      "tailremote/Web/app.js": "tailremote/Web/app.js",
+      "tailremote/Web/style.css": "tailremote/Web/style.css",
+      "tailremote/Web/icon.svg": "tailremote/Web/icon.svg",
+      "tailremote/Web/viewer.webmanifest": "tailremote/Web/viewer.webmanifest"
     },
     "windows": {
       "webviewInstallMode": { "type": "downloadBootstrapper" }

@@ -1,5 +1,6 @@
 import { costKind, type DashboardInstance, type InstanceDetailView, type NetworkView, type PeerSnapshot } from '../types';
 import { formatBps, formatMs } from '../format';
+import { buildRemoteLanScope, type RemoteLanScope } from './remoteDesktop';
 
 export type FieldStatus = 'online' | 'warning' | 'offline' | 'fault';
 export type FieldKind = 'peer' | 'local';
@@ -238,6 +239,18 @@ export function pickDefaultNetwork(networks: NetworkView[]): string | null {
     return a.name.localeCompare(b.name);
   });
   return sorted[0]?.key ?? null;
+}
+
+/** 当前运行实例的 EasyTier 虚拟局域网；未连接或拿不到虚拟地址时为 null。 */
+export function remoteDesktopLan(detail: InstanceDetailView | null): RemoteLanScope | null {
+  const node = detail?.node;
+  if (!node?.ipv4_cidr) return null;
+  const peers = detail?.topology.peers ?? [];
+  return buildRemoteLanScope({
+    cidr: node.ipv4_cidr,
+    hostnames: [node.hostname, ...peers.map((peer) => peer.hostname)],
+    ips: peers.map((peer) => peer.ipv4),
+  });
 }
 
 function rateParts(bps: number): { value: string; unit: string } {

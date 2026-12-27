@@ -8,9 +8,12 @@
 //! - 参数用 camelCase（Tauri 2 默认把 JS 的 `instanceId` 映射到 `instance_id`）；
 //! - 不在这里 `spawn` 子进程、不在这里读磁盘。
 
-use tauri::{Emitter, Manager, State};
+use std::sync::Mutex;
 
-use bin_config::ListenersSection;
+use tauri::{Emitter, Manager, State, WebviewUrl};
+
+use bin_config::{InstanceKind, ListenersSection};
+use bin_state::InstanceState;
 use bin_ipc::{
     AclRuleView, AddServerInput, AddServiceInput, ApplyAclView, CreateInstanceInput,
     DashboardView, DiagnosticsView, DownloadKernelInput, ImportKernelInput, InstanceDetailView, InstanceView,
@@ -239,6 +242,377 @@ pub fn open_releases_page() -> Result<(), IpcError> {
 #[tauri::command]
 pub fn updater_enabled() -> bool {
     cfg!(feature = "updater")
+}
+
+// -- 远程桌面 ----------------------------------------------------------------
+
+const REMOTE_DESKTOP_LABEL: &str = "remote-desktop";
+
+/// 远程查看器允许停留的源。换一个地址时先更新它，再导航已有窗口。
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct RemoteOrigin {
+    scheme: String,
+    host: String,
+    port: u16,
+}
+
+impl RemoteOrigin {
+    fn from_url(url: &tauri::Url) -> Result<Self, IpcError> {
+        if !matches!(url.scheme(), "http" | "https") {
+            return Err(IpcError::bad_input(
+                "远程桌面只支持 http / https 地址",
+                "填写对方的 IP、主机名或分享链接",
+            ));
+        }
+        let host = url
+            .host_str()
+            .filter(|host| !host.is_empty())
+            .ok_or_else(|| {
+                IpcError::bad_input("远程桌面地址缺少主机名", "填写 IP 或主机名后重试")
+            })?;
+        if !url.username().is_empty() || url.password().is_some() {
+            return Err(IpcError::bad_input(
+                "远程桌面地址不能包含用户名或密码",
+                "删掉地址里的用户名和密码，把访问口令填到口令栏",
+            ));
+        }
+        let port = url
+            .port_or_known_default()
+            .ok_or_else(|| IpcError::bad_input("远程桌面端口无效", "检查地址中的端口号"))?;
+        Ok(Self {
+            scheme: url.scheme().to_ascii_lowercase(),
+            host: host.to_ascii_lowercase(),
+            port,
+        })
+    }
+
+    fn allows(&self, url: &tauri::Url) -> bool {
+        // WebView2 初始化时可能先经过 about:blank。
+        if url.scheme() == "about" && url.path() == "blank" {
+            return true;
+        }
+        url.scheme().eq_ignore_ascii_case(&self.scheme)
+            && url
+                .host_str()
+                .map(|host| host.eq_ignore_ascii_case(&self.host))
+                .unwrap_or(false)
+            && url.port_or_known_default() == Some(self.port)
+    }
+}
+
+/// 当前已连接 EasyTier 网络允许远程桌面访问的虚拟局域网。
+///
+/// 只用于校验目标地址：网段内的 IPv4、当前拓扑里出现过的设备地址与主机名放行，
+/// 其余（公网、Wi-Fi、其它网段、陌生域名、IPv6）一律拒绝。
+#[derive(Debug, Clone)]
+struct RemoteLanScope {
+    network: u32,
+    mask: u32,
+    hostnames: Vec<String>,
+    peers: Vec<u32>,
+}
+
+impl RemoteLanScope {
+    fn parse(cidr: &str) -> Option<Self> {
+        let (addr, prefix) = cidr.trim().split_once('/')?;
+        let address = parse_ipv4(addr)?;
+        let prefix: u32 = prefix.trim().parse().ok()?;
+        if !(1..=32).contains(&prefix) {
+            return None;
+        }
+        let mask = if prefix == 32 { u32::MAX } else { u32::MAX << (32 - prefix) };
+        Some(Self {
+            network: address & mask,
+            mask,
+            hostnames: Vec::new(),
+            peers: Vec::new(),
+        })
+    }
+
+    fn with_hosts(
+        mut self,
+        hostnames: impl IntoIterator<Item = String>,
+        peers: impl IntoIterator<Item = String>,
+    ) -> Self {
+        self.hostnames = hostnames
+            .into_iter()
+            .map(|name| name.trim().trim_end_matches('.').to_ascii_lowercase())
+            .filter(|name| !name.is_empty())
+            .collect();
+        self.peers = peers
+            .into_iter()
+            .filter_map(|ip| parse_ipv4(&ip))
+            .collect();
+        self
+    }
+
+    fn allows(&self, host: &str) -> bool {
+        let host = host.trim().trim_end_matches('.').to_ascii_lowercase();
+        if let Some(ip) = parse_ipv4(&host) {
+            return (ip & self.mask) == self.network || self.peers.contains(&ip);
+        }
+        // EasyTier 虚拟局域网是 IPv4；IPv6 字面量和陌生域名都不在范围内。
+        if host.is_empty() || host.contains(':') {
+            return false;
+        }
+        self.hostnames.iter().any(|name| name == &host)
+    }
+}
+
+fn parse_ipv4(text: &str) -> Option<u32> {
+    let mut value = 0u32;
+    let mut count = 0;
+    for part in text.trim().split('.') {
+        count += 1;
+        if part.is_empty() || part.len() > 3 {
+            return None;
+        }
+        if !part.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        // 拒绝 010 这类前导零写法，避免系统按八进制解析。
+        if part.len() > 1 && part.starts_with('0') {
+            return None;
+        }
+        let octet: u32 = part.parse().ok()?;
+        if octet > 255 {
+            return None;
+        }
+        value = (value << 8) | octet;
+    }
+    if count != 4 {
+        return None;
+    }
+    Some(value)
+}
+
+/// 远程桌面只能连接当前已运行 EasyTier TUN 实例所在虚拟局域网里的设备。
+fn ensure_remote_target(backend: &bin_ipc::Backend, host: &str) -> Result<(), IpcError> {
+    let instances = backend.list_instances()?;
+    let running: Vec<&InstanceView> = instances
+        .iter()
+        .filter(|item| item.kind == InstanceKind::Tun && item.status.state == InstanceState::Running)
+        .collect();
+    if running.is_empty() {
+        return Err(IpcError::bad_input(
+            "请先连接 EasyTier 网络，再使用远程桌面",
+            "在首页连接一个 EasyTier 网络后重试",
+        ));
+    }
+    let mut any_scope = false;
+    for instance in running {
+        let Ok(detail) = backend.instance_detail(&instance.id) else {
+            continue;
+        };
+        let Some(node) = detail.node.as_ref() else {
+            continue;
+        };
+        let Some(cidr) = node.0.ipv4_cidr.as_deref() else {
+            continue;
+        };
+        let Some(scope) = RemoteLanScope::parse(cidr) else {
+            continue;
+        };
+        let hostnames = std::iter::once(node.0.hostname.clone().unwrap_or_default())
+            .chain(detail.topology.peers.iter().filter_map(|peer| peer.hostname.clone()));
+        let peers = detail
+            .topology
+            .peers
+            .iter()
+            .filter_map(|peer| peer.ipv4.clone());
+        let scope = scope.with_hosts(hostnames, peers);
+        any_scope = true;
+        if scope.allows(host) {
+            return Ok(());
+        }
+    }
+    if !any_scope {
+        return Err(IpcError::bad_input(
+            "EasyTier 网络尚未就绪，请稍后重试",
+            "等实例拿到虚拟地址后再打开远程桌面",
+        ));
+    }
+    Err(IpcError::bad_input(
+        "只能连接当前 EasyTier 网络内的设备",
+        "填写当前 EasyTier 虚拟网段内的设备地址",
+    ))
+}
+
+/// 「远程桌面」窗口当前允许的源。窗口的导航回调从这里读取，避免把远端
+/// 查看器导航到任意站点。
+#[derive(Default)]
+pub struct RemoteDesktopState(Mutex<Option<RemoteOrigin>>);
+
+const REMOTE_FPS_CAPS: [u16; 3] = [60, 90, 120];
+
+/// 校验界面传入的帧率上限：0 = 自动（最高 120），其余只接受 60 / 90 / 120。
+fn normalize_remote_fps_cap(fps_cap: Option<u16>) -> Result<u16, IpcError> {
+    let cap = fps_cap.unwrap_or(0);
+    if cap == 0 || REMOTE_FPS_CAPS.contains(&cap) {
+        Ok(cap)
+    } else {
+        Err(IpcError::bad_input(
+            "远程桌面帧率上限无效",
+            "可选自动、60、90 或 120 fps",
+        ))
+    }
+}
+
+/// 把界面选的帧率/省流设置挂到片段里，供远程窗口的初始化脚本读取。
+fn with_viewer_prefs(mut url: tauri::Url, fps_cap: u16, data_saver: bool) -> tauri::Url {
+    let saver = if data_saver { "1" } else { "0" };
+    url.set_fragment(Some(&format!("bt-fps={fps_cap}&bt-saver={saver}")));
+    url
+}
+
+/// 在独立的 WebView2 窗口里打开 TailRemote 浏览器查看器。
+///
+/// 不复制 TailRemote 的任何代码，也不把访问口令写入配置或日志。远程窗口
+/// 不在 capabilities 的窗口列表里，因此拿不到 BinTier 的 Tauri 权限。
+/// `fps_cap` 为 0 表示自动（最高 120 fps），`data_saver` 为省流模式（30 fps）。
+#[tauri::command]
+pub async fn open_remote_desktop(
+    app: tauri::AppHandle,
+    backend: State<'_, AppState>,
+    state: State<'_, RemoteDesktopState>,
+    url: String,
+    fps_cap: Option<u16>,
+    data_saver: Option<bool>,
+) -> Result<(), IpcError> {
+    let fps_cap = normalize_remote_fps_cap(fps_cap)?;
+    let parsed = tauri::Url::parse(url.trim()).map_err(|_| {
+        IpcError::bad_input("远程桌面地址无效", "填写 IP、主机名或分享链接")
+    })?;
+    let origin = RemoteOrigin::from_url(&parsed)?;
+    let backend_arc = std::sync::Arc::clone(&backend.backend);
+    let host = origin.host.clone();
+    tauri::async_runtime::spawn_blocking(move || ensure_remote_target(&backend_arc, &host))
+        .await
+        .map_err(|e| IpcError::internal(format!("远程桌面目标校验失败：{e}")))??;
+    let target = with_viewer_prefs(parsed, fps_cap, data_saver.unwrap_or(false));
+
+    *state
+        .0
+        .lock()
+        .map_err(|_| IpcError::internal("远程桌面状态锁失效"))? = Some(origin.clone());
+
+    if let Some(window) = app.get_webview_window(REMOTE_DESKTOP_LABEL) {
+        window
+            .navigate(target)
+            .map_err(|e| IpcError::internal(format!("打开远程桌面失败：{e}")))?;
+        let _ = window.show();
+        let _ = window.set_focus();
+        return Ok(());
+    }
+
+    let nav_app = app.clone();
+    let window = tauri::WebviewWindowBuilder::new(
+        &app,
+        REMOTE_DESKTOP_LABEL,
+        WebviewUrl::External(target),
+    )
+    .title("BinTier 远程桌面")
+    .inner_size(1280.0, 800.0)
+    .min_inner_size(720.0, 480.0)
+    .center()
+    .initialization_script(
+        r#"(() => {
+          const parsePrefs = () => {
+            try {
+              const raw = (location.hash || '').replace(/^#/, '');
+              if (raw) {
+                const params = new URLSearchParams(raw);
+                if (params.has('bt-fps') || params.has('bt-saver')) {
+                  const prefs = {
+                    fpsCap: Number(params.get('bt-fps') || 0) || 0,
+                    dataSaver: params.get('bt-saver') === '1',
+                  };
+                  try { localStorage.setItem('bintier.remote.viewer', JSON.stringify(prefs)); } catch {}
+                  return prefs;
+                }
+              }
+            } catch {}
+            try {
+              const stored = JSON.parse(localStorage.getItem('bintier.remote.viewer') || 'null');
+              if (stored && typeof stored === 'object') return stored;
+            } catch {}
+            return null;
+          };
+
+          const prefs = parsePrefs();
+
+          const applyUi = () => {
+            if (!document.getElementById('bintier-remote-brand')) {
+              const style = document.createElement('style');
+              style.id = 'bintier-remote-brand';
+              style.textContent = '.connectionBrand{display:none !important;}';
+              (document.head || document.documentElement)?.appendChild(style);
+            }
+            document.title = 'BinTier 远程桌面';
+            const head = document.head || document.documentElement;
+            if (head && !window.__bintierTitleWatch) {
+              window.__bintierTitleWatch = true;
+              new MutationObserver(() => {
+                if (document.title !== 'BinTier 远程桌面') document.title = 'BinTier 远程桌面';
+              }).observe(head, { subtree: true, childList: true, characterData: true });
+            }
+          };
+          if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', applyUi);
+          else applyUi();
+
+          if (!prefs) return;
+
+          try {
+            const origGetItem = Storage.prototype.getItem;
+            Storage.prototype.getItem = function (key) {
+              const value = origGetItem.call(this, key);
+              if (this === window.localStorage && typeof key === 'string' && key.indexOf('tailremote.display.') === 0) {
+                let stored = {};
+                try { stored = JSON.parse(value || '{}') || {}; } catch { stored = {}; }
+                if (typeof prefs.dataSaver === 'boolean') stored.dataSaver = prefs.dataSaver;
+                return JSON.stringify(stored);
+              }
+              return value;
+            };
+          } catch {}
+
+          try {
+            const cap = Number(prefs.fpsCap) || 0;
+            if (cap > 0) {
+              const origFetch = window.fetch.bind(window);
+              window.fetch = (input, init) => {
+                try {
+                  if (init && typeof init.body === 'string') {
+                    const rawUrl = typeof input === 'string' ? input : (input && input.url) || '';
+                    const path = new URL(rawUrl, location.href).pathname;
+                    if (path === '/api/offer' || /^\/api\/sessions\/[^/]+\/(?:stream|display)$/.test(path)) {
+                      const body = JSON.parse(init.body);
+                      if (body && typeof body.fps === 'number' && body.fps > cap) {
+                        body.fps = cap;
+                        init = Object.assign({}, init, { body: JSON.stringify(body) });
+                      }
+                    }
+                  }
+                } catch {}
+                return origFetch(input, init);
+              };
+            }
+          } catch {}
+        })();"#,
+    )
+    .on_navigation(move |next| {
+        nav_app
+            .try_state::<RemoteDesktopState>()
+            .and_then(|state| state.0.lock().ok().and_then(|guard| guard.clone()))
+            .map(|allowed| allowed.allows(next))
+            .unwrap_or(false)
+    })
+    .build()
+    .map_err(|e| IpcError::internal(format!("创建远程桌面窗口失败：{e}")))?;
+
+    let _ = window.show();
+    let _ = window.set_focus();
+    Ok(())
 }
 
 /// 总览页聚合。一次调用覆盖所有实例，避免前端 3N 次调用。
@@ -593,4 +967,81 @@ pub fn probe_endpoints(targets: Vec<ProbeTarget>) -> Vec<ProbeOutcome> {
             .collect();
         handles.into_iter().filter_map(|h| h.join().ok()).collect()
     })
+}
+
+#[cfg(test)]
+mod remote_view_tests {
+    use super::{normalize_remote_fps_cap, parse_ipv4, with_viewer_prefs, RemoteLanScope};
+
+    #[test]
+    fn viewer_prefs_append_to_fragment() {
+        let url = tauri::Url::parse("http://192.168.1.20:7444/t/ABC123").unwrap();
+        let target = with_viewer_prefs(url, 90, true);
+        assert_eq!(
+            target.as_str(),
+            "http://192.168.1.20:7444/t/ABC123#bt-fps=90&bt-saver=1"
+        );
+    }
+
+    #[test]
+    fn viewer_prefs_default_auto_mode() {
+        let url = tauri::Url::parse("https://desk.example:7443/").unwrap();
+        let target = with_viewer_prefs(url, 0, false);
+        assert_eq!(target.fragment(), Some("bt-fps=0&bt-saver=0"));
+    }
+
+    #[test]
+    fn fps_cap_only_accepts_supported_values() {
+        assert_eq!(normalize_remote_fps_cap(None).unwrap(), 0);
+        assert_eq!(normalize_remote_fps_cap(Some(60)).unwrap(), 60);
+        assert_eq!(normalize_remote_fps_cap(Some(120)).unwrap(), 120);
+        assert!(normalize_remote_fps_cap(Some(30)).is_err());
+        assert!(normalize_remote_fps_cap(Some(144)).is_err());
+    }
+
+    #[test]
+    fn ipv4_parser_rejects_bad_octets_and_leading_zeros() {
+        assert_eq!(parse_ipv4("10.126.126.2"), Some(0x0A7E7E02));
+        assert_eq!(parse_ipv4("0.0.0.0"), Some(0));
+        assert_eq!(parse_ipv4("256.1.1.1"), None);
+        assert_eq!(parse_ipv4("10.126.126"), None);
+        assert_eq!(parse_ipv4("010.0.0.1"), None);
+        assert_eq!(parse_ipv4("fe80::1"), None);
+    }
+
+    #[test]
+    fn lan_scope_only_allows_devices_in_the_connected_easy_tier_lan() {
+        let scope = RemoteLanScope::parse("10.126.126.2/24")
+            .unwrap()
+            .with_hosts(
+                vec!["MyPC".to_string(), "macbook".to_string()],
+                vec!["10.126.126.9".to_string()],
+            );
+        assert!(scope.allows("10.126.126.5"));
+        assert!(scope.allows("10.126.126.2"));
+        assert!(scope.allows("mypc"));
+        assert!(scope.allows("MACBOOK."));
+        assert!(!scope.allows("192.168.1.20"));
+        assert!(!scope.allows("10.126.127.5"));
+        assert!(!scope.allows("8.8.8.8"));
+        assert!(!scope.allows("other-host"));
+        assert!(!scope.allows("fe80::1"));
+    }
+
+    #[test]
+    fn lan_scope_allows_listed_peer_outside_the_subnet_mask() {
+        let scope = RemoteLanScope::parse("10.126.126.2/24")
+            .unwrap()
+            .with_hosts(Vec::<String>::new(), vec!["192.168.1.50".to_string()]);
+        assert!(scope.allows("192.168.1.50"));
+        assert!(!scope.allows("192.168.1.51"));
+    }
+
+    #[test]
+    fn lan_scope_rejects_missing_or_unbounded_prefix() {
+        assert!(RemoteLanScope::parse("10.126.126.2").is_none());
+        assert!(RemoteLanScope::parse("10.126.126.2/0").is_none());
+        assert!(RemoteLanScope::parse("10.126.126.2/33").is_none());
+        assert!(RemoteLanScope::parse("not-a-cidr/24").is_none());
+    }
 }

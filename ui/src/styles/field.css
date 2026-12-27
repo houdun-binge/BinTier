@@ -1152,6 +1152,10 @@ html[data-theme="dark"] .ui-v3 .f3-device[data-status="warning"] {
   color: var(--f3-accent-text);
 }
 
+.ui-v3 .f3-dock-btn.is-muted {
+  opacity: 0.42;
+}
+
 .ui-v3 .f3-dock-divider {
   width: 1px;
   height: 26px;
@@ -1519,6 +1523,15 @@ html[data-theme="dark"] .ui-v3 .f3-device[data-status="warning"] {
 }
 
 @media (max-width: 360px) {
+  .ui-v3 .f3-dock {
+    gap: 2px;
+    padding: 5px;
+  }
+
+  .ui-v3 .f3-dock-btn {
+    width: 50px;
+  }
+
   .ui-v3 .f3-topbar {
     left: 10px;
     right: 10px;

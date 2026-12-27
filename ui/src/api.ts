@@ -32,6 +32,7 @@ import type {
   PreflightReport,
   PurgeEventsView,
   RemoteKernelView,
+  RemoteHostView,
   RouteInfo,
   ServerView,
   ServiceView,
@@ -217,6 +218,20 @@ export const api = {
   hideMainWindow: () => call<null>('hide_main_window'),
   /** 关窗询问框：退出并关闭所有实例（优雅停止后退出）。 */
   quitAndStopAll: () => call<null>('quit_and_stop_all'),
+  /** 在独立的 WebView2 窗口里打开远程桌面查看器（仅桌面端）。 */
+  openRemoteDesktop: (
+    url: string,
+    options?: { fpsCap?: number; dataSaver?: boolean },
+  ) =>
+    call<null>('open_remote_desktop', {
+      url,
+      fpsCap: options?.fpsCap ?? 0,
+      dataSaver: options?.dataSaver ?? false,
+    }),
+  /** 本机远程桌面共享：查询状态、开启、关闭（仅桌面端）。 */
+  remoteHostStatus: () => call<RemoteHostView>('remote_host_status'),
+  remoteHostStart: () => call<RemoteHostView>('remote_host_start'),
+  remoteHostStop: () => call<RemoteHostView>('remote_host_stop'),
 };
 
 async function call<T>(name: string, args?: Record<string, unknown>): Promise<T> {

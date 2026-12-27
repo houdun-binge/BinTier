@@ -33,6 +33,7 @@ export interface FieldInspectorProps {
   onStart: (id: string) => void;
   onStop: (id: string) => void;
   onOpenDetail: (instanceId: string) => void;
+  onOpenRemote: (device: FieldDevice) => void;
 }
 
 export function FieldInspector({
@@ -45,6 +46,7 @@ export function FieldInspector({
   onStart,
   onStop,
   onOpenDetail,
+  onOpenRemote,
 }: FieldInspectorProps) {
   const panelRef = useRef<HTMLElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -220,9 +222,20 @@ export function FieldInspector({
                   </button>
                 </>
               ) : (
-                <p className="f3-note">
-                  对端设备由 EasyTier 路由管理；V3 只读取它的状态、路径与延迟。
-                </p>
+                <>
+                  {device.ip && running ? (
+                    <button
+                      type="button"
+                      className="f3-secondary"
+                      onClick={() => onOpenRemote(device)}
+                    >
+                      远程桌面
+                    </button>
+                  ) : null}
+                  <p className="f3-note">
+                    对端设备由 EasyTier 路由管理；对方开启 BinTier 远程共享后，可从这里直接连接它的桌面。
+                  </p>
+                </>
               )}
             </div>
           </section>

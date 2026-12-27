@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>BinTier 被控提示</title>
+    <link rel="stylesheet" href="/remote-card.css" />
+  </head>
+  <body>
+    <section class="card" aria-live="polite">
+      <header class="card__head">
+        <span class="card__dot" aria-hidden="true"></span>
+        <span class="card__title">本机正在被远程控制</span>
+      </header>
+      <dl class="card__rows">
+        <div class="card__row"><dt>控制人</dt><dd id="card-name">—</dd></div>
+        <div class="card__row"><dt>内网地址</dt><dd id="card-address">—</dd></div>
+        <div class="card__row"><dt>连接延迟</dt><dd id="card-latency">—</dd></div>
+      </dl>
+    </section>
+    <script src="/remote-card.js"></script>
+  </body>
+</html>

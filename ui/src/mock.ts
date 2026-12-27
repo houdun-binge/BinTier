@@ -1313,8 +1313,39 @@ export function createMockBridge() {
       // 浏览器 DEMO 无 UAC：假装成功并标记已提权。
       case 'hide_main_window':
       case 'quit_and_stop_all':
-        // 浏览器没有托盘/关窗流程，这两个命令只会在误调用时到达，安全返回。
+      case 'open_remote_desktop':
+        // 浏览器没有托盘/关窗流程或独立查看器窗口，误调用时安全返回。
         return null as unknown as T;
+
+      case 'remote_host_status':
+        return {
+          running: false,
+          managed: false,
+          address: null,
+          code: null,
+          link: null,
+          warning: null,
+        } as unknown as T;
+
+      case 'remote_host_start':
+        return {
+          running: true,
+          managed: true,
+          address: 'http://192.168.1.20:7444',
+          code: 'DEMO01',
+          link: 'http://192.168.1.20:7444/t/DEMO01',
+          warning: null,
+        } as unknown as T;
+
+      case 'remote_host_stop':
+        return {
+          running: false,
+          managed: false,
+          address: null,
+          code: null,
+          link: null,
+          warning: null,
+        } as unknown as T;
 
       default:
         throw { code: 'B1006', message: `未知命令 ${name}` };

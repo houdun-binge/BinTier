@@ -63,7 +63,7 @@ crates/
   bin-instance/   实例生命周期管理器（CRUD / start / stop / sample / adopt）
   bin-ipc/        IPC 命令层：47 条命令、IpcError 信封、bintier://event 事件
   bintier-app/    CLI 入口（bintier-cli.exe）
-  bintier-desktop/ Tauri 2 桌面外壳（独立 workspace，见下方说明）
+  bintier-desktop/ Tauri 2 桌面外壳（独立 workspace，见下方说明）；含远程桌面主机托管与随包 tailremote/
 ui/               React 18 + Vite 前端（V3 网络现场 / 网络工作台 / 实例工作台 / 内核中心 / 设置）
 docs/             设计文档（IPC 契约等）
 ```
@@ -148,7 +148,7 @@ TUN 组网需要管理员权限。未提权启动 TUN 实例时，V3 会弹出�
 ```bash
 cd ui
 npm test
-# 21 passed / 0 failed（3 个测试文件：model / advanced / share）
+# 44 passed / 0 failed（4 个测试文件：model / advanced / share / remoteDesktop）
 
 npx tsc --noEmit
 
@@ -157,7 +157,7 @@ cargo test --workspace --offline --locked
 
 cd crates/bintier-desktop
 ./build-msvc.sh test --offline
-# 11 passed / 0 failed
+# 26 passed / 0 failed
 ```
 
 ---
@@ -174,6 +174,7 @@ cd crates/bintier-desktop
 - **设置**：通用（开机自启、启动恢复、日志保留、更新、诊断）、网络、内核、地址簿、外观、关于；诊断包不含密钥
 - **启动与退出**：启动失败弹窗给出故障类型和修复入口；关闭窗口可取消、最小化到托盘或退出并关闭所有实例
 - **分享与体验**：`bin://` 分享链接由后端拼接，邀请默认不含密钥；Manrope Variable 随包；720px 以下小屏布局已在浏览器 demo 验证
+- **远程桌面**：仅在连接 EasyTier 网络（当前网络有运行中的 TUN 实例并取得虚拟网段）后可用，未连接时入口置灰并提示先连接网络。V3 快捷栏、命令面板或在线对端详情里打开「远程桌面」，输入对方的地址 + 访问口令（或完整链接），在独立的内置 WebView2 窗口中连接；**只能连接当前 EasyTier 虚拟局域网内的设备**（同一虚拟网段内的 IPv4 或当前拓扑节点的 IP / 主机名），公网、Wi-Fi、其它网段、陌生域名与 IPv6 会被前端与后端双重拒绝。可选帧率上限（自动最高 120 fps / 60 / 90 / 120）与「省流模式」（30 fps、约 3 Mbps）；也可以在同一个面板里「开启本机共享」，连接 EasyTier 时共享链接自动改用本机虚拟地址，把地址和口令发给同一网络内的对方。远程桌面主机随 BinTier 打包并由 BinTier 管理启停，用户不需要另外安装或启动第三方程序；口令不保存。本机被控制时，桌面右下角会出现置顶提示卡片，显示控制人（能反查到主机名时）、对方内网地址与连接延迟
 
 ## 已知限制
 
@@ -184,6 +185,9 @@ cd crates/bintier-desktop
 - 体积最小的组网（单机 loopback）未做专门优化
 - `list_networks` 只按网络名分组：同名不同密钥的实例会被并成一组（密钥是逐实例 DPAPI 引用，暂不可比较）
 - 在线下载依赖 `curl.exe` + `tar.exe`（Windows 10 1803+ 自带）；GitHub API 未认证限流 60 次/时，超限自动降级 Atom feed（可设 `GITHUB_TOKEN` 提额）
+- 远程桌面要求先连接 EasyTier 网络（TUN 实例提供虚拟网段；仅中转或无 TUN 实例不提供），且只能连接同一 EasyTier 虚拟局域网内的设备；双方都需安装 BinTier
+- 首次开启本机共享时，BinTier 会请求一次管理员授权来放行防火墙（系统提示显示为 BinTier），之后再次开启不会重复询问
+- 远程桌面主机是随包分发的独立第三方二进制（AGPL-3.0，独立进程、未修改，见 `THIRD-PARTY-NOTICES.md`），其许可与源码获取方式已随包附带
 
 ---
 
@@ -211,4 +215,4 @@ cd crates/bintier-desktop
 
 本项目代码以 [Apache-2.0](./LICENSE) 许可发布（含显式专利授权条款）。
 
-分发包中捆绑的第三方组件（EasyTier 内核、Wintun、WinDivert 等）适用其各自的上游许可证，详见 [THIRD-PARTY-NOTICES.md](./THIRD-PARTY-NOTICES.md)。
+分发包中捆绑的第三方组件（EasyTier 内核、Wintun、WinDivert、TailRemote 等）适用其各自的上游许可证，详见 [THIRD-PARTY-NOTICES.md](./THIRD-PARTY-NOTICES.md)。

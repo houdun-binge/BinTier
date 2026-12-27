@@ -16,6 +16,8 @@ mod commands;
 mod logging;
 mod notifications;
 mod pump;
+mod remote_guard;
+mod remote_host;
 mod tray;
 
 use std::sync::Arc;
@@ -61,6 +63,10 @@ fn await_previous_instance() {
 }
 
 fn main() {
+    if let Some(code) = remote_host::run_elevated_helper() {
+        std::process::exit(code);
+    }
+
     // 必须在任何全局状态（数据目录锁、托盘、单实例锁）建立之前等。
     await_previous_instance();
     logging::init();
@@ -86,7 +92,9 @@ fn main() {
             tray::reveal(app);
         }))
         .plugin(tauri_plugin_notification::init())
-        .manage(AppState { backend });
+        .manage(AppState { backend })
+        .manage(commands::RemoteDesktopState::default())
+        .manage(remote_host::RemoteHostState::default());
 
     #[cfg(feature = "updater")]
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
@@ -127,6 +135,7 @@ fn main() {
             commands::open_diagnostics_dir,
             commands::open_logs_dir,
             commands::open_releases_page,
+            commands::open_remote_desktop,
             commands::updater_enabled,
             commands::probe_endpoints,
             commands::get_instance,
@@ -156,6 +165,9 @@ fn main() {
             commands::quit_app,
             commands::hide_main_window,
             commands::quit_and_stop_all,
+            remote_host::remote_host_status,
+            remote_host::remote_host_start,
+            remote_host::remote_host_stop,
         ])
         .setup(move |app| {
             // 托盘与关闭拦截：先登记意图标志，再建图标，最后挂窗口事件。
@@ -183,8 +195,13 @@ fn main() {
             tray::hook_close(&handle);
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("BinTier 事件循环异常退出");
+        .build(tauri::generate_context!())
+        .expect("BinTier 初始化失败")
+        .run(|app_handle, event| {
+            if matches!(event, tauri::RunEvent::Exit) {
+                remote_host::shutdown_managed(app_handle);
+            }
+        });
 }
 
 #[cfg(test)]
@@ -253,9 +270,13 @@ mod tests {
             "instance_routes",
             "instance_log",
             "restart_elevated",
+            "open_remote_desktop",
             "quit_app",
             "hide_main_window",
             "quit_and_stop_all",
+            "remote_host_status",
+            "remote_host_start",
+            "remote_host_stop",
         ];
         for n in names {
             assert!(

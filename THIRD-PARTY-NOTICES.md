@@ -10,10 +10,13 @@ BinTier 自身代码以 [Apache-2.0](./LICENSE) 许可发布。本软件分发�
 | `WinDivert64.sys` | [WinDivert](https://reqrypt.org/windivert.html) | LGPL-3.0 或 GPL-3.0（双许可） | 流量观测/内核级抓包驱动 |
 | `wintun.dll` | [Wintun](https://www.wintun.net/)（WireGuard 项目） | 官方免费再分发许可（专有二进制，允许随软件再分发，需保留本声明） | TUN 虚拟网卡驱动 |
 | `Packet.dll` | 随 EasyTier 官方 Windows 压缩包一并分发 | 出处与许可条款以 EasyTier 官方 Release 为准 | 底层抓包支持 |
+| `TailRemote.exe` 与 `Web/`（包内 `tailremote/` 目录，v2.5.1 官方 Windows 便携版，未修改） | [TailRemote](https://github.com/LewisOrton/tailremote) Releases | **AGPL-3.0** | 远程桌面主机与浏览器查看器，独立进程运行，由 BinTier 管理启停 |
 
 **LGPL 合规说明**：上述内核程序以**独立进程二进制聚合**方式随包分发——BinTier 未修改、未静态或动态链接其任何源码/库，二者通过进程间命令行/RPC 边界交互。该分发方式符合 LGPL-3.0 对"独立派生作品"的界定，BinTier 自身代码不受 LGPL 传染。内核源码可从 [EasyTier 官方仓库](https://github.com/EasyTier/EasyTier) 及其 Releases 页面获取。
 
 **在线下载的内核**：通过「在线下载」功能获取的内核均来自 EasyTier 官方 GitHub Releases，同样适用 LGPL-3.0。
+
+**AGPL-3.0 合规说明**：`tailremote/` 下的远程桌面主机为 TailRemote 官方发布的未修改二进制，以**独立进程**方式随包分发，BinTier 未链接、未修改其源码；其完整许可文本见 `tailremote/LICENSE` 与 `tailremote/THIRD_PARTY_LICENSES.md`。对应源码可从 [TailRemote 仓库](https://github.com/LewisOrton/tailremote)（标签 `v2.5.1`）获取。BinTier 仅通过命令行与本机回环接口管理该进程。
 
 ## 前端依赖
 

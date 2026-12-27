@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { api, errorCode, errorText, getBridge } from '../api';
 import { copyText } from '../lib/clipboard';
@@ -13,6 +13,7 @@ import { FieldInspector } from './FieldInspector';
 import { FieldInvite } from './FieldInvite';
 import { FieldKernelCenter } from './FieldKernelCenter';
 import { FieldList } from './FieldList';
+import { FieldRemoteDesktop } from './FieldRemoteDesktop';
 import { FieldStartFailure, type StartFailureInfo } from './FieldStartFailure';
 import { FieldNetworkSetup, type NetworkSetupMode } from './FieldNetworkSetup';
 import { FieldSettings } from './FieldSettings';
@@ -22,6 +23,8 @@ import {
 } from './workspace/InstanceWorkspace';
 import { FieldWorkspace } from './workspace/FieldWorkspace';
 import { useFieldData } from './useFieldData';
+import { remoteDesktopLan } from './model';
+import { remoteDesktopTargetError } from './remoteDesktop';
 import {
   DeviceGlyph,
   FieldMark,
@@ -80,6 +83,10 @@ export function FieldApp() {
   const [inviteInstanceId, setInviteInstanceId] = useState<string | null>(null);
   const [commandOpen, setCommandOpen] = useState(false);
   const [setupMode, setSetupMode] = useState<NetworkSetupMode | null>(null);
+  const [remoteDesktopInitial, setRemoteDesktopInitial] = useState<{
+    host?: string;
+    name?: string;
+  } | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
   const toastId = useRef(0);
   const toastTimer = useRef<number | undefined>(undefined);
@@ -89,6 +96,8 @@ export function FieldApp() {
   const selectedDevice = data.devices.find((device) => device.id === selectedId) ?? null;
   const workspaceInstance =
     data.allInstances.find((instance) => instance.id === instanceWorkspaceId) ?? null;
+  const remoteLan = useMemo(() => remoteDesktopLan(data.detail), [data.detail]);
+  const remoteDesktopReady = data.hub.connected && remoteLan !== null;
 
   const notify = useCallback((message: string, tone: ToastTone = 'info') => {
     const id = ++toastId.current;
@@ -217,6 +226,27 @@ export function FieldApp() {
   };
 
   const openInvite = () => openInviteFor(data.primary?.id ?? null);
+
+  const openRemoteDesktop = (host?: string, name?: string) => {
+    if (!data.hub.connected) {
+      notify('请先连接 EasyTier 网络，再使用远程桌面', 'warning');
+      return;
+    }
+    if (!remoteLan) {
+      notify('正在获取 EasyTier 虚拟网段，请稍后重试', 'warning');
+      return;
+    }
+    if (host) {
+      const targetError = remoteDesktopTargetError(host, remoteLan);
+      if (targetError) {
+        notify(targetError, 'warning');
+        return;
+      }
+    }
+    setSelectedId(null);
+    setListOpen(false);
+    setRemoteDesktopInitial({ host, name });
+  };
 
   const openSettings = () => {
     setSelectedId(null);
@@ -493,6 +523,15 @@ export function FieldApp() {
       run: openInvite,
     },
     {
+      id: 'action-remote-desktop',
+      label: '远程桌面',
+      group: '操作',
+      hint: '连接或共享桌面',
+      keywords: '远程桌面 remote desktop tailremote rdp',
+      icon: <DeviceGlyph type="desktop" size={17} />,
+      run: () => openRemoteDesktop(),
+    },
+    {
       id: 'action-list',
       label: '设备列表',
       group: '操作',
@@ -609,6 +648,7 @@ export function FieldApp() {
         deviceCount={data.devices.length}
         hiddenCount={hiddenCount}
         listOpen={listOpen}
+        remoteDesktopReady={remoteDesktopReady}
         listButtonRef={listButtonRef}
         themeResolved={theme.resolved}
         onSelectNetwork={selectNetwork}
@@ -619,6 +659,7 @@ export function FieldApp() {
         onCreateNetwork={() => openSetup('create')}
         onJoinNetwork={() => openSetup('join')}
         onShare={openInvite}
+        onOpenRemoteDesktop={() => openRemoteDesktop()}
         onToggleTheme={() => theme.setPref(theme.resolved === 'dark' ? 'light' : 'dark')}
       />
 
@@ -640,6 +681,7 @@ export function FieldApp() {
         onStart={(id) => void runInstance(id, true)}
         onStop={(id) => void runInstance(id, false)}
         onOpenDetail={openInstanceWorkspace}
+        onOpenRemote={(device) => openRemoteDesktop(device.ip, device.name)}
       />
 
       <FieldSettings
@@ -701,6 +743,15 @@ export function FieldApp() {
         onClose={() => setInviteOpen(false)}
         instanceId={inviteInstanceId ?? data.primary?.id ?? null}
         networkName={data.network?.name ?? '当前网络'}
+        onNotify={notify}
+      />
+
+      <FieldRemoteDesktop
+        open={remoteDesktopInitial !== null}
+        initial={remoteDesktopInitial}
+        connected={data.hub.connected}
+        lan={remoteLan}
+        onClose={() => setRemoteDesktopInitial(null)}
         onNotify={notify}
       />
 
