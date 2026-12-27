@@ -532,7 +532,7 @@ export function createMockBridge() {
     resume_on_launch: true,
     log_retain_days: 14,
     base_dir: '~/.bintier',
-    app_version: '2.1.0',
+    app_version: '2.3.0',
     platform: 'windows',
     default_kernel_version: '2.6.4',
   };
@@ -553,7 +553,7 @@ export function createMockBridge() {
     switch (name) {
       case 'system_info':
         return {
-          app_version: '2.1.0',
+          app_version: '2.3.0',
           platform: 'windows',
           base_dir: '~/.bintier',
           elevated: false,
